@@ -315,6 +315,55 @@ for r in range(2, ps_ws.max_row + 1):
 ps_wb.close()
 
 # ════════════════════════════════════════════
+# TEST 11: 位置签到 — 签到方式为空、签到时间有值
+# ════════════════════════════════════════════
+section('Test 11: 位置签到场次（新版雨课堂）')
+
+from openpyxl import Workbook
+wb = Workbook()
+ws = wb.active
+ws.title = '位置签到课程_2026'
+ws.cell(1, 5, value='位置签到课程-课堂情况-2026-10-13 13:54:00')
+ws.cell(2, 1, value='学号')
+ws.cell(2, 2, value='所属学院')
+ws.cell(2, 3, value='所属行政班')
+ws.cell(2, 4, value='姓名')
+ws.cell(2, 6, value='签到方式')
+ws.cell(2, 7, value='备注标签')
+ws.cell(3, 1, value='001'); ws.cell(3, 4, value='甲')
+ws.cell(4, 1, value='002'); ws.cell(4, 4, value='乙'); ws.cell(4, 6, value='未上课')
+ws.cell(5, 1, value='003'); ws.cell(5, 4, value='丙')
+
+ws2 = wb.create_sheet('位置签到课程_课堂情况')
+ws2.cell(1, 1, value='位置签到课程-课堂情况-2026-10-13 13:54:00')
+ws2.cell(2, 5, value='签到信息：位置签到')
+for c, v in [(1, '学号'), (2, '所属学院'), (3, '所属行政班'), (4, '姓名'),
+             (5, '签到方式'), (6, '签到时间'), (7, '备注标签')]:
+    ws2.cell(3, c, value=v)
+ws2.cell(5, 1, value='001'); ws2.cell(5, 4, value='甲')
+ws2.cell(5, 6, value='2026-10-13 14:00:59')
+ws2.cell(6, 1, value='002'); ws2.cell(6, 4, value='乙')
+ws2.cell(6, 5, value='未上课'); ws2.cell(6, 6, value='未上课'); ws2.cell(6, 7, value='病假')
+ws2.cell(7, 1, value='003'); ws2.cell(7, 4, value='丙')
+ws2.cell(7, 6, value='2026-10-13 13:55:00')
+
+sk, ssm, sscm, stus, ld = gui.parse_file(wb)
+skey = sk[0]
+by_id = {s['id']: s for s in stus}
+check(by_id['001']['attendance'][skey] == '位置签到', '11a 位置签到已到学生识别为签到')
+check(by_id['002']['attendance'][skey] == '未上课', '11b 位置签到未到学生保持未上课')
+
+buf, info = gui.generate_output(sk, ssm, sscm, stus, ld)
+out_wb = load_workbook(buf, data_only=False)
+out_ws = out_wb.active
+status = {str(out_ws.cell(r, 1).value): str(out_ws.cell(r, 3).value) for r in range(2, out_ws.max_row + 1)}
+check(status['001'] == '上课', f'11c 位置签到输出为上课: {status["001"]}')
+check(status['002'] == '病假', f'11d 位置签到请假仍为病假: {status["002"]}')
+out_wb.close()
+wb.close()
+
+
+# ════════════════════════════════════════════
 # SUMMARY
 # ════════════════════════════════════════════
 section('SUMMARY')

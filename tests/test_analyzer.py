@@ -594,6 +594,54 @@ check(ld[('2024春_理论课', '04230002')] == '病假', '21 请假类型正确'
 wb.close()
 
 # ════════════════════════════════════════════
+# TEST 22: 位置签到 — 签到方式为空、签到时间有值
+# ════════════════════════════════════════════
+section('Test 22: 位置签到场次（新版雨课堂）')
+
+wb = Workbook()
+ws = wb.active
+ws.title = '位置签到课程_2026'
+ws.cell(1, 5, value='位置签到课程-课堂情况-2026-10-13 13:54:00')
+ws.cell(2, 1, value='学号')
+ws.cell(2, 2, value='所属学院')
+ws.cell(2, 3, value='所属行政班')
+ws.cell(2, 4, value='姓名')
+ws.cell(2, 6, value='签到方式')
+ws.cell(2, 7, value='备注标签')
+ws.cell(3, 1, value='001'); ws.cell(3, 4, value='甲')
+ws.cell(4, 1, value='002'); ws.cell(4, 4, value='乙'); ws.cell(4, 6, value='未上课')
+ws.cell(5, 1, value='003'); ws.cell(5, 4, value='丙')
+
+ws2 = wb.create_sheet('位置签到课程_课堂情况')
+ws2.cell(1, 1, value='位置签到课程-课堂情况-2026-10-13 13:54:00')
+ws2.cell(2, 5, value='签到信息：位置签到')
+for c, v in [(1, '学号'), (2, '所属学院'), (3, '所属行政班'), (4, '姓名'),
+             (5, '签到方式'), (6, '签到时间'), (7, '备注标签')]:
+    ws2.cell(3, c, value=v)
+ws2.cell(5, 1, value='001'); ws2.cell(5, 4, value='甲')
+ws2.cell(5, 6, value='2026-10-13 14:00:59')
+ws2.cell(6, 1, value='002'); ws2.cell(6, 4, value='乙')
+ws2.cell(6, 5, value='未上课'); ws2.cell(6, 6, value='未上课'); ws2.cell(6, 7, value='病假')
+ws2.cell(7, 1, value='003'); ws2.cell(7, 4, value='丙')
+ws2.cell(7, 6, value='2026-10-13 13:55:00')
+
+sk, ssm, sscm, stus, ld = parse_file(wb)
+skey = sk[0]
+by_id = {s['id']: s for s in stus}
+check(by_id['001']['attendance'][skey] == '位置签到', '22a 位置签到已到学生识别为签到')
+check(by_id['002']['attendance'][skey] == '未上课', '22b 位置签到未到学生保持未上课')
+check(by_id['003']['attendance'][skey] == '位置签到', '22c 位置签到第二条签到记录识别')
+
+buf, info = generate_output(sk, ssm, sscm, stus, ld)
+preview = {r['学号']: r[skey] for r in info['preview_attendance']}
+check(preview['001'] == '上课', f'22d 位置签到输出为上课: {preview["001"]}')
+check(preview['002'] == '病假', f'22e 位置签到请假仍为病假: {preview["002"]}')
+check(preview['003'] == '上课', f'22f 位置签到输出为上课: {preview["003"]}')
+check(info['summary_lines'][0]['上课'] == 2, '22g 统计上课人数为 2')
+wb.close()
+
+
+# ════════════════════════════════════════════
 section('SUMMARY')
 print(f'  CLI 版: {PASS} 通过, {FAIL} 失败')
 print(f'{"="*60}')

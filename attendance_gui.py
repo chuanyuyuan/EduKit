@@ -19,7 +19,7 @@ from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
 # ── 常量 ──
-PRESENT_SET = {'扫二维码', '“正在上课”提示', '教师添加', '课堂暗号'}
+PRESENT_SET = {'扫二维码', '“正在上课”提示', '教师添加', '课堂暗号', '位置签到'}
 
 
 # ════════════════════════════════════════════════════════════
@@ -126,6 +126,7 @@ def parse_summary(wb):
 
 def parse_sub_sheets(wb, session_keys):
     leave_data = {}
+    sub_attendance = {}
     idx = 0
     found = False
 
@@ -150,14 +151,26 @@ def parse_sub_sheets(wb, session_keys):
                 except AttributeError:
                     pass
             sid = cells.get('A', '')
+            if not sid:
+                continue
             remark = cells.get('G', '')
-            if sid and remark in ('病假', '事假'):
+            if remark in ('病假', '事假'):
                 leave_data[(session_key, sid)] = remark
+
+            # 新版雨课堂「位置签到」：已签到学生的签到方式为空，签到时间有值
+            sign = cells.get('E', '')
+            sign_time = cells.get('F', '')
+            if sign in PRESENT_SET:
+                sub_attendance[(session_key, sid)] = sign
+            elif not sign and sign_time and sign_time != '未上课':
+                sub_attendance[(session_key, sid)] = '位置签到'
+            elif sign == '未上课':
+                sub_attendance[(session_key, sid)] = '未上课'
 
     if not found:
         raise ValueError('未找到名称包含"课堂情况"的子表。请确认上传的是雨课堂批量导出文件。')
 
-    return leave_data
+    return leave_data, sub_attendance
 
 
 def parse_single_session(wb):
@@ -206,7 +219,13 @@ def parse_file(wb):
     if len(wb.sheetnames) == 1 and '课堂情况' in wb.sheetnames[0]:
         return parse_single_session(wb)
     sk, ssm, sscm, students = parse_summary(wb)
-    ld = parse_sub_sheets(wb, sk)
+    ld, sub_attendance = parse_sub_sheets(wb, sk)
+    for s in students:
+        for session_key in list(s['attendance']):
+            if not s['attendance'][session_key]:
+                derived = sub_attendance.get((session_key, s['id']))
+                if derived:
+                    s['attendance'][session_key] = derived
     return sk, ssm, sscm, students, ld
 
 
